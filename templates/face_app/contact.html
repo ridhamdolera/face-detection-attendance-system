@@ -1,0 +1,139 @@
+{% extends 'face_app/base.html' %}
+
+{% block title %}Contact Us{% endblock %}
+
+{% block main %}
+<div class="container py-5 mt-4">
+
+    <div class="text-center mb-5">
+        <h1 class="display-4 fw-bold">Get In Touch</h1>
+        <p class="lead text-muted">We'd love to hear from you. Please fill out the form below.</p>
+    </div>
+
+    <div class="row g-5">
+        <div class="col-lg-5">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body p-4">
+                    <h4 class="mb-4"><i class="fas fa-info-circle text-primary me-2"></i>Contact Information</h4>
+                    <div class="d-flex align-items-start mb-3">
+                        <i class="fas fa-map-marker-alt fa-fw text-primary mt-1 me-3"></i>
+                        <div>
+                            <strong>Address:</strong><br>
+                            123 University Lane, Education City, 12345, India
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-start mb-3">
+                        <i class="fas fa-phone fa-fw text-primary mt-1 me-3"></i>
+                        <div>
+                            <strong>Phone:</strong><br>
+                            +91 123 456 7890
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-start mb-4">
+                        <i class="fas fa-envelope fa-fw text-primary mt-1 me-3"></i>
+                        <div>
+                            <strong>Email:</strong><br>
+                            contact@facedetect.edu
+                        </div>
+                    </div>
+                    <div class="ratio ratio-4x3">
+                        <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d117925.33439920155!2d88.26495035272021!3d22.53540637495861!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39f882db4908f667%3A0x43e330e68f6c2cbc!2sKolkata%2C%20West%20Bengal!5e0!3m2!1sen!2sin!4v1678886000000!5m2!1sen!2sin" width="100%" height="100%" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body p-4">
+                    <h4 class="mb-4"><i class="fas fa-paper-plane text-primary me-2"></i>Send Us a Message</h4>
+                    <form id="contactForm" novalidate>
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label for="name" class="form-label">Your Name</label>
+                            <input type="text" class="form-control" id="name" required>
+                            <div class="invalid-feedback">Please enter your name.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Your Email</label>
+                            <input type="email" class="form-control" id="email" required>
+                            <div class="invalid-feedback">Please enter a valid email address.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="subject" class="form-label">Subject</label>
+                            <input type="text" class="form-control" id="subject" required>
+                            <div class="invalid-feedback">Please enter a subject.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="message" class="form-label">Your Message</label>
+                            <textarea class="form-control" id="message" rows="5" required></textarea>
+                            <div class="invalid-feedback">Please enter your message.</div>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100"><i class="fas fa-paper-plane me-2"></i>Send Message</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock main %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const contactForm = document.getElementById('contactForm');
+    const messageModal = new bootstrap.Modal(document.getElementById('messageModal'));
+    const modalTitle = document.getElementById('messageModalTitle');
+    const modalBody = document.getElementById('messageModalBody');
+    const modalHeader = document.getElementById('messageModalHeader');
+
+    contactForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (contactForm.checkValidity()) {
+            const formData = {
+                name: document.getElementById('name').value,
+                email: document.getElementById('email').value,
+                subject: document.getElementById('subject').value,
+                message: document.getElementById('message').value,
+            };
+
+            // Get CSRF token from the form
+            const csrfToken = contactForm.querySelector('[name=csrfmiddlewaretoken]').value;
+
+            fetch("{% url 'contact_submit' %}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify(formData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    modalTitle.innerHTML = '<i class="fas fa-check-circle me-2"></i>Success!';
+                    modalBody.textContent = data.message;
+                    modalHeader.className = 'modal-header bg-success text-white';
+                    messageModal.show();
+                    contactForm.reset();
+                    contactForm.classList.remove('was-validated');
+                } else {
+                    throw new Error(data.message);
+                }
+            })
+            .catch(error => {
+                modalTitle.innerHTML = '<i class="fas fa-exclamation-triangle me-2"></i>Error';
+                modalBody.textContent = 'Sorry, something went wrong. Please try again later.';
+                modalHeader.className = 'modal-header bg-danger text-white';
+                messageModal.show();
+                console.error('Form submission error:', error);
+            });
+        }
+
+        contactForm.classList.add('was-validated');
+    }, false);
+});
+</script>
+{% endblock %}

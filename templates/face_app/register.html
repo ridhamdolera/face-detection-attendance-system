@@ -1,0 +1,245 @@
+{% extends 'face_app/base.html' %}
+
+{% block title %}Student Registration{% endblock %}
+
+{% block main %}
+<div class="container py-5 mt-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb bg-light p-3 rounded-3">
+            <li class="breadcrumb-item"><a href="{% url 'home' %}">Home</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Student Registration</li>
+        </ol>
+    </nav>
+
+    <div class="row g-4 mt-3">
+        <div class="col-lg-7">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-user-edit me-2"></i>Student Information</h5>
+                </div>
+                <div class="card-body">
+                    <form id="registrationForm" novalidate>
+                        {% csrf_token %}
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="name" class="form-label">Full Name</label>
+                                <input type="text" class="form-control" id="name" name="name" required>
+                                <div class="invalid-feedback">Full name is required.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="roll_number" class="form-label">Roll Number</label>
+                                <input type="text" class="form-control" id="roll_number" name="roll_number" required>
+                                <div class="invalid-feedback">Roll number is required.</div>
+                            </div>
+                            <div class="col-12">
+                                <label for="department" class="form-label">Department</label>
+                                <input type="text" class="form-control" id="department" name="department" value="Computer Science" required>
+                                <div class="invalid-feedback">Department is required.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="course" class="form-label">Course</label>
+                                <select class="form-select" id="course" name="course" required>
+                                    <option value="" selected disabled>Choose...</option>
+                                    <option value="BCA">BCA</option>
+                                    <option value="MCA">MCA</option>
+                                    <option value="BSc IT">BSc IT</option>
+                                    <option value="MSc IT">MSc IT</option>
+                                </select>
+                                <div class="invalid-feedback">Please select a course.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="semester" class="form-label">Semester</label>
+                                <select class="form-select" id="semester" name="semester" required>
+                                     <option value="" selected disabled>Choose...</option>
+                                    <option value="I">I</option> <option value="II">II</option> <option value="III">III</option>
+                                    <option value="IV">IV</option> <option value="V">V</option> <option value="VI">VI</option>
+                                </select>
+                                <div class="invalid-feedback">Please select a semester.</div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-primary text-white"><h5 class="mb-0"><i class="fas fa-camera me-2"></i>Face Capture</h5></div>
+                <div class="card-body text-center d-flex flex-column justify-content-center">
+                    <div class="bg-dark rounded p-2"><video id="webcamVideo" class="img-fluid rounded" autoplay playsinline></video></div>
+                    <canvas id="canvas" class="d-none"></canvas>
+                    <div class="progress mt-3" style="height: 25px; display: none;" id="progress-container">
+                        <div id="progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%;">0%</div>
+                    </div>
+                    <div class="d-grid mt-3">
+                        <button type="button" id="enrollBtn" class="btn btn-success"><i class="fas fa-video me-2"></i>Start Enrollment</button>
+                    </div>
+                </div>
+                <div class="card-footer text-center"><div id="message" class="alert d-none" role="alert"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mt-4">
+        <div class="card-header"><h5 class="mb-0"><i class="fas fa-users me-2"></i>Registered Students</h5></div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead><tr><th>ID</th><th>Roll Number</th><th>Name</th><th>Course</th><th>Semester</th><th>Status</th></tr></thead>
+                    <tbody id="studentList">
+                        {% for student in students %}
+                        <tr>
+                            <td>{{ student.id }}</td>
+                            <td>{{ student.roll_number }}</td>
+                            <td>{{ student.name }}</td>
+                            <td>{{ student.course }}</td>
+                            <td>{{ student.semester }}</td>
+                            <td><span class="badge bg-success">Registered</span></td>
+                        </tr>
+                        {% empty %}
+                        <tr id="no-students-row"><td colspan="6" class="text-center text-muted">No students registered yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock main %}
+
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const video = document.getElementById('webcamVideo');
+    const canvas = document.createElement('canvas'); // Use an in-memory canvas
+    const enrollBtn = document.getElementById('enrollBtn');
+    const messageDiv = document.getElementById('message');
+    const registrationForm = document.getElementById('registrationForm');
+    const progressBar = document.getElementById('progress-bar');
+    const progressContainer = document.getElementById('progress-container');
+    const studentList = document.getElementById('studentList');
+    const noStudentsRow = document.getElementById('no-students-row');
+
+    const SAMPLES_TO_COLLECT = 30;
+    let faceSamples = [];
+
+    // --- Start the webcam when the page loads ---
+    async function startCamera() {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            video.srcObject = stream;
+        } catch (err) {
+            updateMessage('Error: Could not access webcam. Please grant permission.', 'danger');
+        }
+    }
+    startCamera();
+
+    // --- Main Enrollment Logic ---
+    enrollBtn.addEventListener('click', async () => {
+        if (!registrationForm.checkValidity()) {
+            registrationForm.classList.add('was-validated');
+            updateMessage('Please fill out all student details first.', 'warning');
+            return;
+        }
+        
+        enrollBtn.disabled = true;
+        enrollBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Collecting Samples...';
+        progressContainer.style.display = 'flex';
+        faceSamples = [];
+
+        const captureInterval = setInterval(() => {
+            if (faceSamples.length >= SAMPLES_TO_COLLECT) {
+                clearInterval(captureInterval);
+                submitRegistration();
+                return;
+            }
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const context = canvas.getContext('2d');
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            faceSamples.push(canvas.toDataURL('image/jpeg'));
+            
+            const progress = (faceSamples.length / SAMPLES_TO_COLLECT) * 100;
+            progressBar.style.width = `${progress}%`;
+            progressBar.textContent = `${Math.round(progress)}%`;
+
+        }, 200);
+    });
+    
+    // --- Submit data to the backend ---
+    async function submitRegistration() {
+        updateMessage('Samples collected. Registering and training model...', 'info');
+        enrollBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Registering...';
+
+        // FIXED: Gathering all correct form fields
+        const formData = {
+            name: document.getElementById('name').value,
+            roll_number: document.getElementById('roll_number').value,
+            department: document.getElementById('department').value,
+            course: document.getElementById('course').value,
+            semester: document.getElementById('semester').value,
+            face_samples: faceSamples
+        };
+
+        const csrfToken = registrationForm.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        try {
+            const response = await fetch("{% url 'register_student' %}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify(formData)
+            });
+
+            const result = await response.json();
+            if (result.status === 'success') {
+                updateMessage(result.message, 'success');
+                registrationForm.reset();
+                registrationForm.classList.remove('was-validated');
+                // FIXED: Add new student to the table dynamically
+                addStudentToTable(result.student);
+            } else {
+                throw new Error(result.message);
+            }
+        } catch (error) {
+            updateMessage(`An error occurred: ${error.message}`, 'danger');
+        } finally {
+            enrollBtn.disabled = false;
+            enrollBtn.innerHTML = '<i class="fas fa-video me-2"></i>Start Enrollment';
+            progressContainer.style.display = 'none';
+            progressBar.style.width = '0%';
+            progressBar.textContent = '0%';
+        }
+    }
+    
+    function addStudentToTable(student) {
+        // Remove the 'No students' row if it exists
+        if(noStudentsRow) {
+            noStudentsRow.remove();
+        }
+        // Create the new row
+        const newRow = `
+            <tr>
+                <td>${student.id}</td>
+                <td>${student.roll_number}</td>
+                <td>${student.name}</td>
+                <td>${student.course}</td>
+                <td>${student.semester}</td>
+                <td><span class="badge bg-success">Registered</span></td>
+            </tr>
+        `;
+        // Add the new row to the top of the table
+        studentList.insertAdjacentHTML('afterbegin', newRow);
+    }
+
+    function updateMessage(text, type) {
+        messageDiv.textContent = text;
+        messageDiv.className = `alert alert-${type} d-block`;
+    }
+});
+</script>
+{% endblock %}

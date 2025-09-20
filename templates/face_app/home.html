@@ -1,0 +1,222 @@
+{% extends 'face_app/base.html' %}
+
+{% block title %}Take Attendance{% endblock %}
+
+{% block main %}
+<div class="container py-5 mt-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb bg-light p-3 rounded-3">
+            <li class="breadcrumb-item"><a href="{% url 'home' %}">Home</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Take Attendance</li>
+        </ol>
+    </nav>
+
+    <div class="text-center my-4">
+        <h1 class="display-4 fw-bold">Live Attendance</h1>
+        <p class="lead text-muted">Real-time face detection and attendance marking</p>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-video me-2"></i>Live Camera Feed</h5>
+                    <span class="badge bg-primary" id="sessionTime">Session: Inactive</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="camera-container bg-dark text-center position-relative">
+                        <video id="video" width="640" height="480" autoplay playsinline class="w-100 h-auto d-none"></video>
+                        <div id="video-placeholder" class="d-flex flex-column justify-content-center align-items-center" style="min-height: 480px;">
+                            <i class="fas fa-camera fa-4x text-white-50 mb-3"></i>
+                            <p class="text-white">Live camera feed will appear here</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer text-center">
+                    <button class="btn btn-success me-2" id="startDetectionBtn"><i class="fas fa-play me-1"></i>Start Session</button>
+                    <button class="btn btn-warning me-2" id="pauseDetectionBtn" style="display: none;"><i class="fas fa-pause me-1"></i>Pause</button>
+                    <button class="btn btn-danger" id="stopDetectionBtn" style="display: none;"><i class="fas fa-stop me-1"></i>End Session</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header"><h5 class="mb-0"><i class="fas fa-users me-2"></i>Attendance Status (Today)</h5></div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-4"><h4 class="text-success" id="presentCount">{{ present_count }}</h4><small class="text-muted">Present</small></div>
+                        <div class="col-4"><h4 class="text-danger" id="absentCount">{{ absent_count }}</h4><small class="text-muted">Absent</small></div>
+                        <div class="col-4"><h4 class="text-primary" id="totalCount">{{ total_student_count }}</h4><small class="text-muted">Total</small></div>
+                    </div>
+                </div>
+            </div>
+            <div class="card shadow-sm">
+                <div class="card-header"><h5 class="mb-0"><i class="fas fa-history me-2"></i>Recent Detections</h5></div>
+                <div class="card-body" style="max-height: 400px; overflow-y: auto;">
+                    <div id="detectionList">
+                        {% for student in present_students_today %}
+                            <div class="alert alert-success p-2 mb-2 d-flex justify-content-between align-items-center">
+                                <strong>{{ student.name }}</strong>
+                                <span class="badge bg-secondary">Marked Today</span>
+                            </div>
+                        {% empty %}
+                            <p class="text-muted text-center" id="no-detections-msg">No detections yet. Start the session to begin.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock main %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    // --- STATE MANAGEMENT & DOM REFERENCES ---
+    let isSessionActive = false;
+    let detectionInterval;
+    let stream;
+    // Initialize the Set with student IDs already marked present today
+    const presentStudents = new Set([
+        {% for student in present_students_today %}{{ student.id }},{% endfor %}
+    ]);
+    const totalStudentCount = parseInt(document.getElementById('totalCount')?.textContent, 10) || 0;
+
+    const video = document.getElementById('video');
+    const canvas = document.createElement('canvas');
+    canvas.width = 640; canvas.height = 480;
+    const context = canvas.getContext('2d');
+    
+    const startBtn = document.getElementById('startDetectionBtn');
+    const pauseBtn = document.getElementById('pauseDetectionBtn');
+    const stopBtn = document.getElementById('stopDetectionBtn');
+    const videoPlaceholder = document.getElementById('video-placeholder');
+    const sessionTimeBadge = document.getElementById('sessionTime');
+    const detectionList = document.getElementById('detectionList');
+    const noDetectionsMsg = document.getElementById('no-detections-msg');
+    const presentCountEl = document.getElementById('presentCount');
+    const absentCountEl = document.getElementById('absentCount');
+    
+    // --- EVENT LISTENERS ---
+    startBtn.addEventListener('click', startAttendanceSession);
+    pauseBtn.addEventListener('click', pauseAttendanceSession);
+    stopBtn.addEventListener('click', stopAttendanceSession);
+
+    // --- CORE FUNCTIONS ---
+    function startAttendanceSession() {
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            navigator.mediaDevices.getUserMedia({ video: true })
+                .then(mediaStream => {
+                    stream = mediaStream;
+                    video.srcObject = stream;
+                    video.classList.remove('d-none');
+                    videoPlaceholder.classList.add('d-none');
+                    isSessionActive = true;
+                    detectionInterval = setInterval(captureAndSendFrame, 2000);
+                    updateUIState('active');
+                })
+                .catch(err => {
+                    console.error("Webcam Error:", err);
+                    alert("Could not access webcam. Please check permissions.");
+                });
+        }
+    }
+
+    function pauseAttendanceSession() {
+        isSessionActive = !isSessionActive;
+        if (isSessionActive) {
+            detectionInterval = setInterval(captureAndSendFrame, 2000);
+            updateUIState('active');
+        } else {
+            clearInterval(detectionInterval);
+            updateUIState('paused');
+        }
+    }
+
+    function stopAttendanceSession() {
+        isSessionActive = false;
+        clearInterval(detectionInterval);
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+        }
+        video.classList.add('d-none');
+        videoPlaceholder.classList.remove('d-none');
+        updateUIState('inactive');
+    }
+
+    function captureAndSendFrame() {
+        if (!isSessionActive) return;
+        
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imageData = canvas.toDataURL('image/jpeg');
+        const dataToSend = { image: imageData };
+        const csrfToken = '{{ csrf_token }}';
+
+        fetch("{% url 'process_frame' %}", {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify(dataToSend)
+        })
+        .then(response => response.json())
+        .then(handleRecognitionResponse)
+        .catch(console.error);
+    }
+    
+    function handleRecognitionResponse(data) {
+        console.log("Response:", data);
+        if ((data.status === 'success' || data.status === 'already_marked') && data.student_id) {
+            const studentId = data.student_id;
+            if (!presentStudents.has(studentId)) {
+                presentStudents.add(studentId);
+                updateAttendanceStats();
+                addDetectionEntry(data.name, 'new');
+            }
+        }
+    }
+
+    // --- UI UPDATE FUNCTIONS ---
+    function updateUIState(state) {
+        if (state === 'active') {
+            sessionTimeBadge.textContent = 'Session: Active';
+            sessionTimeBadge.className = 'badge bg-success';
+            startBtn.style.display = 'none';
+            pauseBtn.style.display = 'inline-block';
+            pauseBtn.innerHTML = '<i class="fas fa-pause me-1"></i>Pause';
+            stopBtn.style.display = 'inline-block';
+        } else if (state === 'paused') {
+            sessionTimeBadge.textContent = 'Session: Paused';
+            sessionTimeBadge.className = 'badge bg-warning';
+            pauseBtn.innerHTML = '<i class="fas fa-play me-1"></i>Resume';
+        } else { // inactive
+            sessionTimeBadge.textContent = 'Session: Inactive';
+            sessionTimeBadge.className = 'badge bg-primary';
+            startBtn.style.display = 'inline-block';
+            pauseBtn.style.display = 'none';
+            stopBtn.style.display = 'none';
+        }
+    }
+
+    function updateAttendanceStats() {
+        const present = presentStudents.size;
+        presentCountEl.textContent = present;
+        absentCountEl.textContent = totalStudentCount - present;
+    }
+
+    function addDetectionEntry(name, type) {
+        if (noDetectionsMsg) {
+            noDetectionsMsg.style.display = 'none';
+        }
+        const time = new Date().toLocaleTimeString();
+        const entry = document.createElement('div');
+        entry.className = 'alert alert-success p-2 mb-2 d-flex justify-content-between align-items-center';
+        entry.innerHTML = `<strong>${name}</strong><span class="badge bg-info text-dark">${time}</span>`;
+        detectionList.prepend(entry);
+    }
+});
+</script>
+{% endblock %}

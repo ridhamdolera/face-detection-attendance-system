@@ -1,0 +1,71 @@
+{% extends 'face_app/base.html' %}
+{% load static %}
+
+{% block title %}About Us{% endblock %}
+
+{% block main %}
+<div class="container py-5 mt-5">
+
+    <div class="row">
+        <div class="col-12">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb bg-light p-3 rounded-3">
+                    <li class="breadcrumb-item"><a href="{% url 'home' %}">Home</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">About Us</li>
+                </ol>
+            </nav>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12 text-center my-4">
+            <h1 class="display-4 fw-bold">Revolutionizing Attendance Management</h1>
+            <p class="lead text-muted">Leveraging Artificial Intelligence to create seamless, secure, and efficient solutions.</p>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-12">
+            <div class="card shadow-lg border-0">
+                <div class="card-body p-5">
+
+                    <h4 class="mb-3"><i class="fas fa-bullseye text-primary me-2"></i>Our Mission</h4>
+                    <p class="lead">
+                        Our mission is to empower educational institutions and organizations by automating the tedious process of attendance tracking. We believe in harnessing technology to eliminate administrative burdens, allowing educators to focus on what truly matters: inspiring the next generation.
+                    </p>
+                    <hr class="my-4">
+
+                    <h5 class="mt-4"><i class="fas fa-exclamation-triangle text-primary me-2"></i>The Challenge We Address</h5>
+                    <p>Traditional attendance methods are a drain on resources. Manual roll calls and paper-based systems are slow, prone to human error, and vulnerable to proxy attendance. This administrative overhead distracts from core educational and operational goals, creating inefficiencies that institutions can no longer afford.</p>
+                    <hr class="my-4">
+                    
+                    <h5 class="mt-4"><i class="fas fa-cogs text-primary me-2"></i>Our Intelligent Solution</h5>
+                    <p>Our platform provides an end-to-end solution for modern attendance tracking, built on three core pillars:</p>
+                    <div class="row mt-3">
+                        <div class="col-md-4 mb-3">
+                            <h6><i class="fas fa-bolt text-success me-2"></i>Speed & Automation</h6>
+                            <p class="text-muted">Instantly and accurately identify students via a live camera feed. Attendance is logged automatically with a precise timestamp, eliminating manual data entry entirely.</p>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <h6><i class="fas fa-shield-alt text-success me-2"></i>Accuracy & Security</h6>
+                            <p class="text-muted">Our state-of-the-art facial recognition algorithms minimize errors and prevent fraudulent check-ins, ensuring the integrity of your attendance records.</p>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <h6><i class="fas fa-chart-pie text-success me-2"></i>Actionable Insights</h6>
+                            <p class="text-muted">Generate comprehensive reports and visualize trends with our intuitive analytics dashboard to make informed, data-driven decisions about student engagement.</p>
+                        </div>
+                    </div>
+                    <hr class="my-4">
+
+                    <div class="text-center">
+                        <h5 class="mt-4">Ready to streamline your attendance?</h5>
+                        <p class="text-muted">Join the growing number of institutions embracing the future of management.</p>
+                        <a href="{% url 'contact' %}" class="btn btn-primary btn-lg mt-2">Get In Touch</a>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock main %}
